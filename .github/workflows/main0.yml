@@ -1,0 +1,26 @@
+name: Windows 11 Lifetime (Direct Connection)
+on: workflow_dispatch
+
+jobs:
+  setup-rdp:
+    runs-on: self-hosted
+    steps:
+      - name: Create Persistent User & Enable RDP
+        shell: pwsh
+        run: |
+          $User = "${{ secrets.RDP_USER }}"
+          $Pass = ConvertTo-SecureString "${{ secrets.RDP_PASSWORD }}" -AsPlainText -Force
+          
+          # Create user if it doesn't exist
+          if (!(Get-LocalUser -Name $User -ErrorAction SilentlyContinue)) {
+            New-LocalUser -Name $User -Password $Pass -FullName "RDP User" -Description "Lifetime Access Account"
+            Add-LocalGroupMember -Group "Remote Desktop Users" -Member $User
+            Add-LocalGroupMember -Group "Administrators" -Member $User
+          }
+
+          # Enable Remote Desktop in Windows Settings
+          Set-ItemProperty -Path 'HKLM:\System\CurrentControlSet\Control\Terminal Server' -Name "fDenyTSConnections" -Value 0
+          Enable-NetFirewallRule -DisplayGroup "Remote Desktop"
+          
+          Write-Host "RDP is now active on this machine."
+          Write-Host "Connect using your Public IP and the User/Password provided in Secrets."
